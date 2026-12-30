@@ -1,11 +1,11 @@
 # Deep-Flow HR Zero-shot Transfer — Development Plan
 
 **Status:** Design / implementation plan  
-**Target branch:** \`feat/hr-zero-shot-inference\`  
-**Base branch:** \`main\`  
-**Base commit:** \`9f4b16c2ce486c80fcaa16ee5d387d507eb8dedb\`  
-**Upstream:** \`AntonioAlgaida/FlowMatchingTrajectoryAnomaly\`  
-**Working fork:** \`Claude-Samson/FlowMatchingTrajectoryAnomaly\`
+**Target branch:** `feat/hr-zero-shot-inference`  
+**Base branch:** `main`  
+**Base commit:** `9f4b16c2ce486c80fcaa16ee5d387d507eb8dedb`  
+**Upstream:** `AntonioAlgaida/FlowMatchingTrajectoryAnomaly`  
+**Working fork:** `Claude-Samson/FlowMatchingTrajectoryAnomaly`
 
 ---
 
@@ -61,9 +61,9 @@ The first deliverable is an auditable, reproducible inference path. Model change
 
 ## 2. Repository and artifact audit
 
-The working fork's \`main\` branch is aligned with upstream commit:
+The working fork's `main` branch is aligned with upstream commit:
 
-- \`9f4b16c2ce486c80fcaa16ee5d387d507eb8dedb\`
+- `9f4b16c2ce486c80fcaa16ee5d387d507eb8dedb`
 
 The fork contains the model implementation and pretrained checkpoint files. The current tree does not contain the original PCA basis or the generated normalization-statistics file.
 
@@ -71,24 +71,24 @@ The fork contains the model implementation and pretrained checkpoint files. The 
 
 | Asset | Repository path | Current status | Use |
 |---|---|---|---|
-| DeepFlow wrapper | \`src/models/deep_flow.py\` | Present | Model composition |
-| Scene encoder | \`src/models/encoder.py\` | Present | Agent / map / goal encoding |
-| Flow head | \`src/models/flow_head.py\` | Present | 12D conditional vector field |
-| Neural-network layers | \`src/models/layers.py\` | Present | MLP / residual / time embedding |
-| ODE likelihood evaluator | \`src/engine/ode_solver.py\` | Present | Reverse integration and divergence |
-| Evaluation entry point | \`scripts/run_evaluation.py\` | Present | Reference inference flow |
-| Main configuration | \`configs/main_config.yaml\` | Present | Sampling and model configuration |
-| Best checkpoint | \`checkpoints/best_model.pth\` | Present, 74,059,105 bytes | Primary frozen checkpoint |
-| Latest checkpoint | \`checkpoints/latest.pth\` | Present, 74,050,377 bytes | Secondary checkpoint / comparison |
-| Original Waymo parser | \`src/data_processing/parser.py\` | Present | Reference feature semantics |
-| Original dataset loader | \`src/dataset/waymo_dataset.py\` | Present | Reference preprocessing |
-| PCA generator | \`src/data_processing/compute_pca.py\` | Present | Explains PCA construction |
-| Statistics generator | \`src/data_processing/compute_stats.py\` | Present | Explains generated statistics |
+| DeepFlow wrapper | `src/models/deep_flow.py` | Present | Model composition |
+| Scene encoder | `src/models/encoder.py` | Present | Agent / map / goal encoding |
+| Flow head | `src/models/flow_head.py` | Present | 12D conditional vector field |
+| Neural-network layers | `src/models/layers.py` | Present | MLP / residual / time embedding |
+| ODE likelihood evaluator | `src/engine/ode_solver.py` | Present | Reverse integration and divergence |
+| Evaluation entry point | `scripts/run_evaluation.py` | Present | Reference inference flow |
+| Main configuration | `configs/main_config.yaml` | Present | Sampling and model configuration |
+| Best checkpoint | `checkpoints/best_model.pth` | Present, 74,059,105 bytes | Primary frozen checkpoint |
+| Latest checkpoint | `checkpoints/latest.pth` | Present, 74,050,377 bytes | Secondary checkpoint / comparison |
+| Original Waymo parser | `src/data_processing/parser.py` | Present | Reference feature semantics |
+| Original dataset loader | `src/dataset/waymo_dataset.py` | Present | Reference preprocessing |
+| PCA generator | `src/data_processing/compute_pca.py` | Present | Explains PCA construction |
+| Statistics generator | `src/data_processing/compute_stats.py` | Present | Explains generated statistics |
 
 Checkpoint Git blob identifiers at the audited base commit:
 
-- \`best_model.pth\`: \`4c42eaaad17073f226df28c0f6b709579863289d\`
-- \`latest.pth\`: \`0113a5130483075f5847e762b40efabe2729318a\`
+- `best_model.pth`: `4c42eaaad17073f226df28c0f6b709579863289d`
+- `latest.pth`: `0113a5130483075f5847e762b40efabe2729318a`
 
 The checkpoint files are present, but the checkpoint payload has not yet been loaded in this planning-only change. P0 must verify the checkpoint dictionary keys, tensor shapes, and strict state-dict compatibility against the checked-in model implementation.
 
@@ -96,27 +96,27 @@ The checkpoint files are present, but the checkpoint payload has not yet been lo
 
 The current repository tree does **not** contain:
 
-- \`pca_basis.json\`
-- \`stats.json\`
+- `pca_basis.json`
+- `stats.json`
 
-The current \`.gitignore\` ignores data artifacts. The apparent exception lines for these JSON files are commented out and therefore do not unignore them.
+The current `.gitignore` ignores data artifacts. The apparent exception lines for these JSON files are commented out and therefore do not unignore them.
 
-The original \`WaymoDataset\` constructor unconditionally opens both files. The \`stats\` object is passed to the worker but the active normalization path uses fixed physical scales; the Z-score normalization helper is commented out. Therefore:
+The original `WaymoDataset` constructor unconditionally opens both files. The `stats` object is passed to the worker but the active normalization path uses fixed physical scales; the Z-score normalization helper is commented out. Therefore:
 
-- A custom HR inference adapter should not require HR-generated \`stats.json\`.
+- A custom HR inference adapter should not require HR-generated `stats.json`.
 - The original Waymo statistics must not be silently replaced by HR statistics.
 - The original Waymo PCA basis is essential and must be recovered from the exact training run or original artifact archive.
 - If the original PCA basis cannot be recovered, the strict zero-shot experiment is blocked. Recomputing PCA from HR data would change the latent coordinate system and would no longer be inference with the original pretrained model.
 
-Required PCA artifact fields, as written by \`compute_pca.py\`:
+Required PCA artifact fields, as written by `compute_pca.py`:
 
 | Field | Expected shape | Meaning |
 |---|---:|---|
-| \`components\` | [12, 160] | PCA projection basis |
-| \`mean\` | [160] | Training-set PCA mean |
-| \`stds\` | [12] | PCA coefficient standard deviations; loaded by the dataset but not applied in the active projection |
-| \`explained_variance\` | [12] | Explained-variance ratios |
-| \`scale_pos\` | scalar | Expected position scale, 50.0 |
+| `components` | [12, 160] | PCA projection basis |
+| `mean` | [160] | Training-set PCA mean |
+| `stds` | [12] | PCA coefficient standard deviations; loaded by the dataset but not applied in the active projection |
+| `explained_variance` | [12] | Explained-variance ratios |
+| `scale_pos` | scalar | Expected position scale, 50.0 |
 
 The PCA script has stale comments referring to six components, while the actual configured and implemented latent dimension is 12. The executable code and checkpoint compatibility must be treated as authoritative; the comments must not be used to infer a 6D model.
 
@@ -124,10 +124,10 @@ The PCA script has stale comments referring to six components, while the actual 
 
 The source contains several inconsistencies that must be recorded rather than silently “cleaned up” during adapter development:
 
-1. \`DeepFlow.forward\` has a stale docstring referring to a 6D latent input, while \`FlowHead\`, \`FlowEvaluator\`, the PCA script, and the main configuration use 12 dimensions.
-2. \`main_config.yaml\` declares \`head_hidden_dim: 1024\`, while \`FlowHead\` hardcodes a hidden dimension of 512. The checkpoint's strict load against the actual class is the compatibility test.
-3. \`waymo_dataset.py\` describes the target projection as whitened PCA, but the active code does not divide by \`pca_stds\`. The active computation is centered PCA projection without whitening.
-4. \`stats.json\` is loaded by the original dataset class even though its Z-score normalization code is commented out.
+1. `DeepFlow.forward` has a stale docstring referring to a 6D latent input, while `FlowHead`, `FlowEvaluator`, the PCA script, and the main configuration use 12 dimensions.
+2. `main_config.yaml` declares `head_hidden_dim: 1024`, while `FlowHead` hardcodes a hidden dimension of 512. The checkpoint's strict load against the actual class is the compatibility test.
+3. `waymo_dataset.py` describes the target projection as whitened PCA, but the active code does not divide by `pca_stds`. The active computation is centered PCA projection without whitening.
+4. `stats.json` is loaded by the original dataset class even though its Z-score normalization code is commented out.
 5. The evaluation script uses 20 Euler steps. The Jacobian trace is computed explicitly over the 12 latent dimensions, but the ODE integral is numerically approximated. The resulting likelihood must not be described as a mathematically exact numerical integral.
 
 No adapter implementation may alter these semantics without a separate, explicitly versioned experiment.
@@ -165,15 +165,15 @@ The evaluator consumes a dictionary with the following fields:
 
 | Key | Shape | Type / semantics |
 |---|---|---|
-| \`agent_context\` | [B, 32, 11, 10] | Normalized agent history |
-| \`agent_mask\` | [B, 32, 11] | Boolean validity mask |
-| \`map_context\` | [B, 256, 20, 7] | Normalized vector map |
-| \`map_mask\` | [B, 256] | Boolean polyline validity mask |
-| \`goal_pos\` | [B, 2] | Normalized goal position |
-| \`goal_lane\` | [B, 20, 2] | Normalized goal-lane polyline |
-| \`target_action\` | [B, 12] | PCA coefficients of the trajectory being scored |
+| `agent_context` | [B, 32, 11, 10] | Normalized agent history |
+| `agent_mask` | [B, 32, 11] | Boolean validity mask |
+| `map_context` | [B, 256, 20, 7] | Normalized vector map |
+| `map_mask` | [B, 256] | Boolean polyline validity mask |
+| `goal_pos` | [B, 2] | Normalized goal position |
+| `goal_lane` | [B, 20, 2] | Normalized goal-lane polyline |
+| `target_action` | [B, 12] | PCA coefficients of the trajectory being scored |
 
-\`scenario_id\` may be carried as metadata for result association; it is not consumed by the neural network.
+`scenario_id` may be carried as metadata for result association; it is not consumed by the neural network.
 
 ### 3.3 Agent feature contract
 
@@ -238,8 +238,8 @@ Traffic-light channels must represent observed state only when HR provides a tim
 
 The original dataset loader derives:
 
-- \`goal_pos\`: ego future endpoint at index 90, divided by 50.
-- \`goal_lane\`: among map features with type ID 1–3, select the lane whose **first polyline point** is closest to the future endpoint; use its 20 XY points divided by 50.
+- `goal_pos`: ego future endpoint at index 90, divided by 50.
+- `goal_lane`: among map features with type ID 1–3, select the lane whose **first polyline point** is closest to the future endpoint; use its 20 XY points divided by 50.
 - If no qualifying lane exists, the original code repeats the goal point 20 times as a fallback.
 
 This is the training-time conditioning convention visible in the repository. It is not equivalent to a route planner's mission goal or route corridor.
@@ -299,9 +299,9 @@ The two arms of Protocol R must share the same scene context, anchor timestamp, 
 
 The current HR validation workflow has the following known sources:
 
-- Dataset root: \`/data/datasets/AD_Datasets/HR\`
-- Actual Motion: \`/hirain/localization/global_pose\`
-- Shadow Plan: \`/hirain/planning/processed_trajectory\`
+- Dataset root: `/data/datasets/AD_Datasets/HR`
+- Actual Motion: `/hirain/localization/global_pose`
+- Shadow Plan: `/hirain/planning/processed_trajectory`
 
 These sources are sufficient to identify the ego-motion and shadow-plan alignment path, but they do not by themselves establish that the complete Deep-Flow scene context is available.
 
@@ -377,25 +377,25 @@ Implement unit tests for at least 0°, +90°, -90°, and angle-wrap boundary cas
 
 ## 5. Proposed implementation architecture
 
-The HR adapter should be independent of the Waymo parser and should produce the same batch dictionary consumed by the existing \`FlowEvaluator\`.
+The HR adapter should be independent of the Waymo parser and should produce the same batch dictionary consumed by the existing `FlowEvaluator`.
 
 Suggested additions:
 
 | Path | Responsibility |
 |---|---|
-| \`src/hr_adapter/__init__.py\` | HR adapter package |
-| \`src/hr_adapter/schema.py\` | Typed raw-record and anchor contracts |
-| \`src/hr_adapter/time_alignment.py\` | 10 Hz resampling and gap validation |
-| \`src/hr_adapter/coordinate_frame.py\` | Ego-centric coordinate transforms |
-| \`src/hr_adapter/agent_builder.py\` | Agent selection, ordering, features, masks |
-| \`src/hr_adapter/map_builder.py\` | Map semantic mapping, polyline resampling, masks |
-| \`src/hr_adapter/goal_builder.py\` | Protocol H and Protocol R goal construction |
-| \`src/hr_adapter/pca_projection.py\` | Frozen Waymo PCA projection |
-| \`src/hr_adapter/dataset.py\` | Deterministic HR anchor dataset |
-| \`configs/hr_zero_shot.yaml\` | Paths and inference-only settings |
-| \`scripts/run_hr_zero_shot.py\` | HR likelihood inference entry point |
-| \`scripts/validate_hr_adapter.py\` | Contract and numerical validation |
-| \`tests/hr_adapter/\` | Unit and integration tests |
+| `src/hr_adapter/__init__.py` | HR adapter package |
+| `src/hr_adapter/schema.py` | Typed raw-record and anchor contracts |
+| `src/hr_adapter/time_alignment.py` | 10 Hz resampling and gap validation |
+| `src/hr_adapter/coordinate_frame.py` | Ego-centric coordinate transforms |
+| `src/hr_adapter/agent_builder.py` | Agent selection, ordering, features, masks |
+| `src/hr_adapter/map_builder.py` | Map semantic mapping, polyline resampling, masks |
+| `src/hr_adapter/goal_builder.py` | Protocol H and Protocol R goal construction |
+| `src/hr_adapter/pca_projection.py` | Frozen Waymo PCA projection |
+| `src/hr_adapter/dataset.py` | Deterministic HR anchor dataset |
+| `configs/hr_zero_shot.yaml` | Paths and inference-only settings |
+| `scripts/run_hr_zero_shot.py` | HR likelihood inference entry point |
+| `scripts/validate_hr_adapter.py` | Contract and numerical validation |
+| `tests/hr_adapter/` | Unit and integration tests |
 
 This is a proposed layout, not a mandate to create all files in the documentation-only commit.
 
@@ -410,7 +410,7 @@ The adapter's output must satisfy the existing evaluator contract:
 goal\_pos,goal\_lane,target\_action,metadata\}
 \]
 
-The adapter must not import or invoke the training pipeline. It may reuse pure model definitions and the existing \`FlowEvaluator\`.
+The adapter must not import or invoke the training pipeline. It may reuse pure model definitions and the existing `FlowEvaluator`.
 
 ### 5.2 Inference entry point
 
@@ -419,15 +419,15 @@ The HR inference script should:
 1. Load the inference-only HR configuration.
 2. Load the frozen checkpoint and verify its file hash.
 3. Load the recovered Waymo PCA artifact and verify its hash and dimensions.
-4. Instantiate \`DeepFlow\` with the original compatible model configuration.
-5. Load \`checkpoint['model']\` using strict state-dict loading.
+4. Instantiate `DeepFlow` with the original compatible model configuration.
+5. Load `checkpoint['model']` using strict state-dict loading.
 6. Set evaluation mode and disable parameter gradients.
 7. Build deterministic HR batches.
-8. Run \`FlowEvaluator.compute_log_likelihood\`.
+8. Run `FlowEvaluator.compute_log_likelihood`.
 9. Write a result table outside the repository by default.
 10. Emit a machine-readable run manifest containing all artifact and preprocessing versions.
 
-Do not call \`run_train.py\`, \`compute_pca.py\`, or \`compute_stats.py\` as part of the HR inference command.
+Do not call `run_train.py`, `compute_pca.py`, or `compute_stats.py` as part of the HR inference command.
 
 ### 5.3 Reproducibility manifest
 
@@ -453,7 +453,7 @@ No private raw trajectory, personal identifier, or proprietary map data should b
 
 ### 6.1 Likelihood calculation
 
-The existing \`FlowEvaluator\`:
+The existing `FlowEvaluator`:
 
 1. Encodes the scene and goal once.
 2. Starts from the observed 12D PCA target at flow time \(t=1\).
@@ -472,25 +472,25 @@ Each scored anchor should produce one row with at least:
 
 | Field | Description |
 |---|---|
-| \`record_id\` | HR record identifier |
-| \`anchor_id\` | Stable anchor key |
-| \`anchor_timestamp\` | Anchor timestamp |
-| \`target_kind\` | \`human_gt\` or \`e2e_plan\` |
-| \`target_source\` | Actual Motion or planner source identifier |
-| \`goal_protocol\` | \`protocol_h_gt_endpoint\` or \`protocol_r_external_route\` |
-| \`log_likelihood\` | Frozen-model conditional log-likelihood |
-| \`anomaly_score\` | \`-log_likelihood\`, for ranking only |
-| \`agent_count\` | Number of valid agents including ego |
-| \`map_element_count\` | Number of valid map elements |
-| \`agent_context_valid\` | Input contract status |
-| \`map_context_valid\` | Input contract status |
-| \`future_valid\` | Full target horizon validity |
-| \`pca_reconstruction_error\` | Optional diagnostic, not a replacement score |
-| \`checkpoint_sha256\` | Frozen checkpoint identity |
-| \`pca_basis_sha256\` | Frozen PCA artifact identity |
-| \`ode_steps\` | Integration step count |
-| \`adapter_version\` | Adapter commit or version |
-| \`reject_reason\` | Explicit reason for rejected anchors, if any |
+| `record_id` | HR record identifier |
+| `anchor_id` | Stable anchor key |
+| `anchor_timestamp` | Anchor timestamp |
+| `target_kind` | `human_gt` or `e2e_plan` |
+| `target_source` | Actual Motion or planner source identifier |
+| `goal_protocol` | `protocol_h_gt_endpoint` or `protocol_r_external_route` |
+| `log_likelihood` | Frozen-model conditional log-likelihood |
+| `anomaly_score` | `-log_likelihood`, for ranking only |
+| `agent_count` | Number of valid agents including ego |
+| `map_element_count` | Number of valid map elements |
+| `agent_context_valid` | Input contract status |
+| `map_context_valid` | Input contract status |
+| `future_valid` | Full target horizon validity |
+| `pca_reconstruction_error` | Optional diagnostic, not a replacement score |
+| `checkpoint_sha256` | Frozen checkpoint identity |
+| `pca_basis_sha256` | Frozen PCA artifact identity |
+| `ode_steps` | Integration step count |
+| `adapter_version` | Adapter commit or version |
+| `reject_reason` | Explicit reason for rejected anchors, if any |
 
 The result must retain raw log-likelihood. Do not normalize scores across different protocols or scene groups without a separately specified calibration procedure.
 
@@ -519,7 +519,7 @@ Do not feed KPI scalars into the original Deep-Flow encoder; the pretrained mode
 Tasks:
 
 - Recover the exact original PCA basis.
-- Strict-load \`best_model.pth\`.
+- Strict-load `best_model.pth`.
 - Reproduce a small deterministic Waymo validation subset with the original preprocessing.
 - Compare scores with any retained reference outputs, if available.
 - Verify finite outputs and repeatability.
@@ -670,7 +670,7 @@ The raw likelihood scale is model- and representation-dependent. Do not compare 
 ### 9.2 Integration tests
 
 - Strict checkpoint loading.
-- Frozen parameters: all model parameters have \`requires_grad=False\` during inference.
+- Frozen parameters: all model parameters have `requires_grad=False` during inference.
 - Correct device placement.
 - Batch size 1 and batch size greater than 1.
 - CPU smoke test and CUDA test where available.
@@ -728,7 +728,7 @@ Do not start with the HR parser. First recover the exact PCA basis and verify th
 This branch is complete when:
 
 - The plan is committed.
-- The original \`main\` branch and model artifacts remain unchanged.
+- The original `main` branch and model artifacts remain unchanged.
 - No HR data or model-training changes are introduced.
 - The implementation sequence and blockers are explicit.
 
@@ -740,17 +740,17 @@ This documentation commit does not claim that HR inference has already been impl
 
 The implementation must be checked against these original files:
 
-- \`configs/main_config.yaml\`
-- \`src/models/deep_flow.py\`
-- \`src/models/encoder.py\`
-- \`src/models/flow_head.py\`
-- \`src/dataset/waymo_dataset.py\`
-- \`src/data_processing/parser.py\`
-- \`src/data_processing/compute_pca.py\`
-- \`src/data_processing/compute_stats.py\`
-- \`src/engine/ode_solver.py\`
-- \`scripts/run_evaluation.py\`
-- \`.gitignore\`
+- `configs/main_config.yaml`
+- `src/models/deep_flow.py`
+- `src/models/encoder.py`
+- `src/models/flow_head.py`
+- `src/dataset/waymo_dataset.py`
+- `src/data_processing/parser.py`
+- `src/data_processing/compute_pca.py`
+- `src/data_processing/compute_stats.py`
+- `src/engine/ode_solver.py`
+- `scripts/run_evaluation.py`
+- `.gitignore`
 
 Upstream repository: https://github.com/AntonioAlgaida/FlowMatchingTrajectoryAnomaly
 
